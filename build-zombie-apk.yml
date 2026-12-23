@@ -1,0 +1,36 @@
+name: Build Zombie APK (arm64)
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ReMinecraftPE/mcpe
+          ref: ca76e15b6ad5d3ef69a027d2def09cf6096bf056
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+      - name: Apply changes
+        run: |
+          set -e
+          # default player name
+          sed -i 's/"options.username", "Steve")/"options.username", "Zombie")/' source/client/options/Options.cpp
+          grep -q '"options.username", "Zombie"' source/client/options/Options.cpp
+          # bigger GUI on wide touch screens: 4x -> 6x
+          sed -i '/PE 0.3.3 logic/,/width >= 800/ s/return 4.0f;/return 6.0f;/' source/client/app/Minecraft.cpp
+          grep -A3 'PE 0.3.3 logic' source/client/app/Minecraft.cpp | grep -q 'return 6.0f'
+          # 64-bit only
+          sed -i "s/abiFilters .*/abiFilters 'arm64-v8a'/" platforms/sdl/sdl2/android/app/build.gradle
+      - name: Build
+        run: |
+          cd platforms/sdl/sdl2/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zombie-arm64-apk
+          path: platforms/sdl/sdl2/android/app/build/outputs/apk/debug/*.apk
